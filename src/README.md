@@ -1,11 +1,11 @@
 # Mergington High School Activities API
 
-A super simple FastAPI application that allows students to view and sign up for extracurricular activities.
+A simple FastAPI application for viewing extracurricular activities and managing student registrations.
 
 ## Features
 
-- View all available extracurricular activities
-- Sign up for activities
+- Publicly view activities and participants
+- Allow teachers to sign up and unregister students
 
 ## Getting Started
 
@@ -15,22 +15,33 @@ A super simple FastAPI application that allows students to view and sign up for 
    pip install fastapi uvicorn
    ```
 
-2. Run the application:
+2. Configure teacher credentials in the environment. Do not commit credentials to the repository:
+
+   ```sh
+   export TEACHER_USERNAME=teacher
+   export TEACHER_PASSWORD='choose-a-strong-password'
+   ```
+
+3. Run the application:
 
    ```
    python app.py
    ```
 
-3. Open your browser and go to:
+4. Open your browser and go to:
    - API documentation: http://localhost:8000/docs
    - Alternative documentation: http://localhost:8000/redoc
 
 ## API Endpoints
 
-| Method | Endpoint                                                          | Description                                                         |
-| ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| GET    | `/activities`                                                     | Get all activities with their details and current participant count |
-| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
+| Method | Endpoint                                                             | Description                                                         |
+| ------ | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| GET    | `/activities`                                                        | Get all activities with their details and current participant count |
+| POST   | `/auth/login`                                                        | Verify teacher credentials using HTTP Basic authentication          |
+| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu`    | Teacher-only student signup                                         |
+| DELETE | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Teacher-only student unregistration                                 |
+
+The login UI keeps teacher credentials in page memory only and sends them via HTTP Basic authentication. A page refresh logs the teacher out. Use HTTPS when exposing the application beyond a trusted local development environment.
 
 ## Data Model
 
