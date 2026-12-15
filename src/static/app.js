@@ -3,6 +3,29 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const authButton = document.getElementById("auth-button");
+  const loginDialog = document.getElementById("login-dialog");
+  const loginForm = document.getElementById("login-form");
+  const loginMessage = document.getElementById("login-message");
+  const signupAccessMessage = document.getElementById("signup-access-message");
+  let authorizationHeader = null;
+
+  function setTeacherSignedIn(signedIn) {
+    if (!signedIn) {
+      authorizationHeader = null;
+    }
+    authButton.textContent = signedIn ? "👤 Log out" : "👤 Teacher login";
+    signupForm.hidden = !signedIn;
+    signupAccessMessage.hidden = signedIn;
+  }
+
+  function createAuthorizationHeader(username, password) {
+    const credentials = new TextEncoder().encode(`${username}:${password}`);
+    const binaryCredentials = Array.from(credentials, (byte) =>
+      String.fromCharCode(byte)
+    ).join("");
+    return `Basic ${btoa(binaryCredentials)}`;
+  }
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -12,6 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -28,10 +52,12 @@ document.addEventListener("DOMContentLoaded", () => {
               <h5>Participants:</h5>
               <ul class="participants-list">
                 ${details.participants
-                  .map(
-                    (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
-                  )
+                  .map((email) => {
+                    const unregisterButton = authorizationHeader
+                      ? `<button class="delete-btn" data-activity="${name}" data-email="${email}" aria-label="Unregister ${email}">❌</button>`
+                      : "";
+                    return `<li><span class="participant-email">${email}</span>${unregisterButton}</li>`;
+                  })
                   .join("")}
               </ul>
             </div>`
@@ -67,6 +93,50 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  authButton.addEventListener("click", () => {
+    if (authorizationHeader) {
+      setTeacherSignedIn(false);
+      fetchActivities();
+      return;
+    }
+
+    loginMessage.textContent = "";
+    loginDialog.showModal();
+  });
+
+  document.getElementById("cancel-login").addEventListener("click", () => {
+    loginDialog.close();
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+    const credentialsHeader = createAuthorizationHeader(username, password);
+
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        headers: { Authorization: credentialsHeader },
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        loginMessage.textContent = result.detail || "Unable to log in";
+        return;
+      }
+
+      authorizationHeader = credentialsHeader;
+      setTeacherSignedIn(true);
+      loginForm.reset();
+      loginDialog.close();
+      fetchActivities();
+    } catch (error) {
+      loginMessage.textContent = "Failed to log in. Please try again.";
+      console.error("Error logging in:", error);
+    }
+  });
+
   // Handle unregister functionality
   async function handleUnregister(event) {
     const button = event.target;
@@ -80,6 +150,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: { Authorization: authorizationHeader },
         }
       );
 
@@ -124,6 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: { Authorization: authorizationHeader },
         }
       );
 
